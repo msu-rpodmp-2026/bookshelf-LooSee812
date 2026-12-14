@@ -1,8 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-// Безопасное чтение строки в UTF-8
-String readLine() => stdin.readLineSync(encoding: utf8) ?? '';
+// Чтение строки в UTF-8; возвращает null при EOF (закрытии потока)
+String? readLine() => stdin.readLineSync(encoding: utf8);
+
+// Завершение при EOF с понятным сообщением
+Never exitOnEof() {
+  print('\nВвод закрыт (EOF). Завершение работы.');
+  exit(0);
+}
 
 // ==================== ЗАДАНИЕ 1. Структура данных ====================
 typedef Book = Map<String, Object?>;
@@ -96,13 +102,14 @@ Function makeCounter() {
   };
 }
 
-// ==================== ЗАДАНИЕ 5. Надёжный ввод ====================
+// ==================== ЗАДАНИЕ 5. Надёжный ввод с обработкой EOF ====================
 int askInt(String prompt, {int min = 1, int? max}) {
   int? value;
   do {
     stdout.write('$prompt: ');
-    final input = readLine().trim();
-    value = int.tryParse(input);
+    final input = readLine();
+    if (input == null) exitOnEof();
+    value = int.tryParse(input.trim());
     if (value == null || value < min || (max != null && value > max)) {
       final range = max == null
           ? 'целое число не меньше $min'
@@ -117,7 +124,9 @@ int askInt(String prompt, {int min = 1, int? max}) {
 bool askYesNo(String prompt) {
   while (true) {
     stdout.write('$prompt (да/нет): ');
-    final ans = readLine().trim().toLowerCase();
+    final input = readLine();
+    if (input == null) exitOnEof();
+    final ans = input.trim().toLowerCase();
     if (ans == 'да' || ans == 'д' || ans == 'yes' || ans == 'y') return true;
     if (ans == 'нет' || ans == 'н' || ans == 'no' || ans == 'n') return false;
     print('Некорректный ответ. Введите «да» или «нет».');
@@ -127,7 +136,9 @@ bool askYesNo(String prompt) {
 String askNonEmpty(String prompt) {
   while (true) {
     stdout.write('$prompt: ');
-    final value = readLine().trim();
+    final input = readLine();
+    if (input == null) exitOnEof();
+    final value = input.trim();
     if (value.isNotEmpty) return value;
     print('Ошибка: поле не может быть пустым.');
   }
@@ -175,7 +186,6 @@ List<Book> sortBy(List<Book> books, String field, {bool descending = false}) {
   return copy;
 }
 
-// Повышенная сложность: сортировка по двум полям (год + название)
 List<Book> sortByYearAndTitle(List<Book> books, {bool descending = false}) {
   final copy = [...books];
   copy.sort((a, b) {
@@ -211,7 +221,6 @@ void printStatistics(List<Book> books) {
 
   final genres = books.map((b) => b['genre']).toSet();
 
-  // Подсчёт книг по жанрам без циклов for (через fold)
   final genreCount = genres.fold<Map<String, int>>({}, (acc, g) {
     acc[g.toString()] = books.where((b) => b['genre'] == g).length;
     return acc;
@@ -274,7 +283,7 @@ void deleteBook(List<Book> books) {
   }
 }
 
-// Повышенная сложность: вывод таблицей
+// ==================== Повышенная сложность ====================
 void printAsTable(List<Book> books) {
   if (books.isEmpty) {
     print('Ничего не найдено.');
@@ -307,7 +316,6 @@ void printAsTable(List<Book> books) {
   }
 }
 
-// Повышенная сложность: switch-выражение для полки
 String shelfFor(Book book) {
   final genre = book['genre'].toString().toLowerCase();
   final pages = book['pages'] as int;
@@ -347,10 +355,14 @@ void main() {
   while (running) {
     printMenu();
     stdout.write('> ');
-    final command = readLine().trim();
+    final command = readLine();
+    if (command == null) {
+      print('\nВвод закрыт (EOF). Завершение работы.');
+      break;
+    }
     counter();
 
-    switch (command) {
+    switch (command.trim()) {
       case '1':
         printAll(library);
       case '2':
