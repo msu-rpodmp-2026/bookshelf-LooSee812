@@ -211,7 +211,7 @@ void printStatistics(List<Book> books) {
 
   final genres = books.map((b) => b['genre']).toSet();
 
-  // Подсчёт книг по жанрам без циклов for (через map/fold)
+  // Подсчёт книг по жанрам без циклов for (через fold)
   final genreCount = genres.fold<Map<String, int>>({}, (acc, g) {
     acc[g.toString()] = books.where((b) => b['genre'] == g).length;
     return acc;
@@ -281,7 +281,12 @@ void printAsTable(List<Book> books) {
     return;
   }
   print(
-    '${'№'.padRight(3)}${'Название'.padRight(35)}${'Автор'.padRight(22)}${'Год'.padRight(6)}${'Стр.'.padRight(6)}Жанр',
+    '${'№'.padRight(3)}'
+    '${'Название'.padRight(35)}'
+    '${'Автор'.padRight(22)}'
+    '${'Год'.padRight(6)}'
+    '${'Стр.'.padRight(6)}'
+    'Жанр',
   );
   print('-' * 95);
   for (var i = 0; i < books.length; i++) {
@@ -316,7 +321,7 @@ String shelfFor(Book book) {
 
 // ==================== МЕНЮ ====================
 void printMenu() {
-  print('\n=== BookShelf: Главное меню ===');
+  print('\n=== BookShelf: Лабораторная работа №2 ===');
   print('1. Показать весь каталог');
   print('2. Поиск по автору');
   print('3. Поиск по названию');
