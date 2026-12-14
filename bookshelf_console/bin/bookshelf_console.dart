@@ -1,243 +1,411 @@
 import 'dart:convert';
 import 'dart:io';
 
-// Вспомогательная функция для чтения строки в UTF-8
+// Чтение строки в UTF-8; возвращает null при EOF (закрытии потока)
 String? readLine() => stdin.readLineSync(encoding: utf8);
 
+// Завершение при EOF с понятным сообщением
+Never exitOnEof() {
+  print('\nВвод закрыт (EOF). Завершение работы.');
+  exit(0);
+}
+
+// ==================== ЗАДАНИЕ 1. Структура данных ====================
+typedef Book = Map<String, Object?>;
+
+final List<Book> library = [
+  {
+    'title': 'Основы Dart',
+    'author': 'С. А. Чернышев',
+    'year': 2024,
+    'pages': 521,
+    'genre': 'учебник',
+    'read': true,
+  },
+  {
+    'title': 'Flutter на практике',
+    'author': 'Ф. Заметти',
+    'year': 2020,
+    'pages': 328,
+    'genre': 'учебник',
+    'read': false,
+  },
+  {
+    'title': 'Мастер и Маргарита',
+    'author': 'М. А. Булгаков',
+    'year': 1967,
+    'pages': 480,
+    'genre': 'роман',
+    'read': true,
+  },
+  {
+    'title': 'Преступление и наказание',
+    'author': 'Ф. М. Достоевский',
+    'year': 1866,
+    'pages': 608,
+    'genre': 'роман',
+    'read': false,
+  },
+  {
+    'title': 'Дюна',
+    'author': 'Ф. Герберт',
+    'year': 1965,
+    'pages': 700,
+    'genre': 'фантастика',
+    'read': true,
+  },
+  {
+    'title': '1984',
+    'author': 'Дж. Оруэлл',
+    'year': 1949,
+    'pages': 320,
+    'genre': 'фантастика',
+    'read': false,
+  },
+  {
+    'title': 'Хоббит',
+    'author': 'Дж. Р. Р. Толкин',
+    'year': 1937,
+    'pages': 310,
+    'genre': 'фэнтези',
+    'read': true,
+  },
+  {
+    'title': 'Гарри Поттер и философский камень',
+    'author': 'Дж. К. Роулинг',
+    'year': 1997,
+    'pages': 332,
+    'genre': 'фэнтези',
+    'read': false,
+  },
+  {
+    'title': 'Чистый код',
+    'author': 'Р. Мартин',
+    'year': 2008,
+    'pages': 464,
+    'genre': 'учебник',
+    'read': true,
+  },
+];
+
+// ==================== ЗАДАНИЕ 6. Функции высшего порядка ====================
+typedef BookPredicate = bool Function(Book book);
+
+List<Book> filter(List<Book> books, BookPredicate test) =>
+    books.where(test).toList();
+
+Function makeCounter() {
+  int count = 0;
+  return () {
+    count++;
+    return count;
+  };
+}
+
+// ==================== ЗАДАНИЕ 5. Надёжный ввод с обработкой EOF ====================
+int askInt(String prompt, {int min = 1, int? max}) {
+  int? value;
+  do {
+    stdout.write('$prompt: ');
+    final input = readLine();
+    if (input == null) exitOnEof();
+    value = int.tryParse(input.trim());
+    if (value == null || value < min || (max != null && value > max)) {
+      final range = max == null
+          ? 'целое число не меньше $min'
+          : 'целое число от $min до $max';
+      print('Некорректное значение. Ожидается $range.');
+      value = null;
+    }
+  } while (value == null);
+  return value;
+}
+
+bool askYesNo(String prompt) {
+  while (true) {
+    stdout.write('$prompt (да/нет): ');
+    final input = readLine();
+    if (input == null) exitOnEof();
+    final ans = input.trim().toLowerCase();
+    if (ans == 'да' || ans == 'д' || ans == 'yes' || ans == 'y') return true;
+    if (ans == 'нет' || ans == 'н' || ans == 'no' || ans == 'n') return false;
+    print('Некорректный ответ. Введите «да» или «нет».');
+  }
+}
+
+String askNonEmpty(String prompt) {
+  while (true) {
+    stdout.write('$prompt: ');
+    final input = readLine();
+    if (input == null) exitOnEof();
+    final value = input.trim();
+    if (value.isNotEmpty) return value;
+    print('Ошибка: поле не может быть пустым.');
+  }
+}
+
+// ==================== ЗАДАНИЕ 3. Вывод, поиск, фильтр, сортировка ====================
+void printAll(List<Book> books, {String emptyMessage = 'Ничего не найдено.'}) {
+  if (books.isEmpty) {
+    print(emptyMessage);
+    return;
+  }
+  for (var i = 0; i < books.length; i++) {
+    final b = books[i];
+    final mark = b['read'] == true ? '✓' : '✗';
+    print(
+      '${i + 1}. [$mark] "${b['title']}" — ${b['author']} '
+      '(${b['year']}, ${b['pages']} стр., жанр: ${b['genre']})',
+    );
+  }
+}
+
+List<Book> searchByField(List<Book> books, String field, String query) {
+  final q = query.toLowerCase();
+  return books
+      .where((b) => (b[field]?.toString().toLowerCase() ?? '').contains(q))
+      .toList();
+}
+
+List<Book> filterByRead(List<Book> books, bool isRead) =>
+    books.where((b) => (b['read'] == true) == isRead).toList();
+
+List<Book> sortBy(List<Book> books, String field, {bool descending = false}) {
+  final copy = [...books];
+  copy.sort((a, b) {
+    final va = a[field];
+    final vb = b[field];
+    final int cmp;
+    if (va is num && vb is num) {
+      cmp = va.compareTo(vb);
+    } else {
+      cmp = (va?.toString() ?? '').compareTo(vb?.toString() ?? '');
+    }
+    return descending ? -cmp : cmp;
+  });
+  return copy;
+}
+
+List<Book> sortByYearAndTitle(List<Book> books, {bool descending = false}) {
+  final copy = [...books];
+  copy.sort((a, b) {
+    final y = (a['year'] as int).compareTo(b['year'] as int);
+    if (y != 0) return descending ? -y : y;
+    final t = (a['title'] as String).compareTo(b['title'] as String);
+    return descending ? -t : t;
+  });
+  return copy;
+}
+
+// ==================== ЗАДАНИЕ 4. Статистика ====================
+void printStatistics(List<Book> books) {
+  if (books.isEmpty) {
+    print('Каталог пуст.');
+    return;
+  }
+
+  final total = books.length;
+  final readCount = books.where((b) => b['read'] == true).length;
+  final totalPages = books.fold<int>(0, (sum, b) => sum + (b['pages'] as int));
+  final avgPages = totalPages / total;
+
+  final oldest = books.reduce(
+    (a, b) => (a['year'] as int) < (b['year'] as int) ? a : b,
+  );
+  final newest = books.reduce(
+    (a, b) => (a['year'] as int) > (b['year'] as int) ? a : b,
+  );
+  final thickest = books.reduce(
+    (a, b) => (a['pages'] as int) > (b['pages'] as int) ? a : b,
+  );
+
+  final genres = books.map((b) => b['genre']).toSet();
+
+  final genreCount = genres.fold<Map<String, int>>({}, (acc, g) {
+    acc[g.toString()] = books.where((b) => b['genre'] == g).length;
+    return acc;
+  });
+
+  final readPercent = (readCount / total * 100).toStringAsFixed(1);
+
+  print('=== Статистика каталога ===');
+  print('Всего книг: $total');
+  print('Прочитано: $readCount ($readPercent%)');
+  print('Суммарно страниц: $totalPages');
+  print('Среднее количество страниц: ${avgPages.toStringAsFixed(1)}');
+  print('Самая старая книга: "${oldest['title']}" (${oldest['year']})');
+  print('Самая новая книга: "${newest['title']}" (${newest['year']})');
+  print(
+    'Самая объёмная книга: "${thickest['title']}" (${thickest['pages']} стр.)',
+  );
+  print('Уникальные жанры: ${genres.join(', ')}');
+  print('Книг по жанрам: $genreCount');
+
+  final hasOld = books.any((b) => (b['year'] as int) < 1950);
+  final allHavePages = books.every((b) => (b['pages'] as int) > 0);
+  print('Есть книги старше 1950 года: $hasOld');
+  print('У всех книг указано число страниц: $allHavePages');
+}
+
+// ==================== ЗАДАНИЕ 5. Добавление и удаление ====================
+void addBook(List<Book> books) {
+  final title = askNonEmpty('Название книги');
+  final author = askNonEmpty('Автор');
+  final year = askInt('Год издания', min: 1, max: DateTime.now().year);
+  final pages = askInt('Количество страниц', min: 1);
+  final genre = askNonEmpty('Жанр');
+  final isRead = askYesNo('Книга прочитана?');
+
+  books.add({
+    'title': title,
+    'author': author,
+    'year': year,
+    'pages': pages,
+    'genre': genre,
+    'read': isRead,
+  });
+  print('Книга добавлена.');
+}
+
+void deleteBook(List<Book> books) {
+  if (books.isEmpty) {
+    print('Каталог пуст.');
+    return;
+  }
+  printAll(books);
+  final index = askInt('Номер книги для удаления', min: 1, max: books.length);
+  final book = books[index - 1];
+  if (askYesNo('Удалить "${book['title']}"?')) {
+    books.removeAt(index - 1);
+    print('Книга удалена.');
+  } else {
+    print('Удаление отменено.');
+  }
+}
+
+// ==================== Повышенная сложность ====================
+void printAsTable(List<Book> books) {
+  if (books.isEmpty) {
+    print('Ничего не найдено.');
+    return;
+  }
+  print(
+    '${'№'.padRight(3)}'
+    '${'Название'.padRight(35)}'
+    '${'Автор'.padRight(22)}'
+    '${'Год'.padRight(6)}'
+    '${'Стр.'.padRight(6)}'
+    'Жанр',
+  );
+  print('-' * 95);
+  for (var i = 0; i < books.length; i++) {
+    final b = books[i];
+    final title = (b['title'] ?? '').toString();
+    final author = (b['author'] ?? '').toString();
+    final year = (b['year'] ?? '').toString();
+    final pages = (b['pages'] ?? '').toString();
+    final genre = (b['genre'] ?? '').toString();
+    print(
+      '${(i + 1).toString().padRight(3)}'
+      '${title.padRight(35)}'
+      '${author.padRight(22)}'
+      '${year.padRight(6)}'
+      '${pages.padRight(6)}'
+      '$genre',
+    );
+  }
+}
+
+String shelfFor(Book book) {
+  final genre = book['genre'].toString().toLowerCase();
+  final pages = book['pages'] as int;
+  return switch (genre) {
+    'учебник' => pages > 400 ? 'Учебная полка (толстые)' : 'Учебная полка',
+    'роман' => 'Художественная полка',
+    'фантастика' || 'фэнтези' => 'Фантастика и фэнтези',
+    _ => 'Разное',
+  };
+}
+
+// ==================== МЕНЮ ====================
+void printMenu() {
+  print('\n=== BookShelf: Лабораторная работа №2 ===');
+  print('1. Показать весь каталог');
+  print('2. Поиск по автору');
+  print('3. Поиск по названию');
+  print('4. Фильтр по жанру');
+  print('5. Фильтр по признаку «прочитана»');
+  print('6. Сортировка');
+  print('7. Статистика каталога');
+  print('8. Добавить книгу');
+  print('9. Удалить книгу по номеру');
+  print('10. Таблица каталога');
+  print('11. Демонстрация функций высшего порядка');
+  print('0. Выход');
+}
+
+// ==================== MAIN ====================
 void main() {
   stdout.encoding = utf8;
   stderr.encoding = utf8;
 
-  runTask1();
-  runTask2And3();
-  runTask4();
-  runTask5();
-}
+  final counter = makeCounter();
+  var running = true;
 
-// 2.2. Task 1. Welcome and Environment Info
-void runTask1() {
-  print('=== Проект: Консольное приложение BookShelf ===');
-  print('Версия Dart: ${Platform.version}');
-  print('Операционная система: ${Platform.operatingSystem}');
-  print('');
-}
+  while (running) {
+    printMenu();
+    stdout.write('> ');
+    final command = readLine();
+    if (command == null) {
+      print('\nВвод закрыт (EOF). Завершение работы.');
+      break;
+    }
+    counter();
 
-// 2.3. Task 2 & 2.4. Task 3. Book Data Input & Calculations
-void runTask2And3() {
-  print('--- Задачи 2 и 3: Ввод информации о книге ---');
-
-  stdout.write('Название книги: ');
-  final String? titleInput = readLine();
-  final String title = (titleInput == null || titleInput.trim().isEmpty)
-      ? 'Без названия'
-      : titleInput.trim();
-  if (titleInput == null || titleInput.trim().isEmpty) {
-    print('Ошибка: Название книги не может быть пустым. Программа завершена.');
-    exit(1);
-  }
-
-  stdout.write('Автор книги: ');
-  final String? authorInput = readLine();
-  final String author = (authorInput == null || authorInput.trim().isEmpty)
-      ? 'Неизвестен'
-      : authorInput.trim();
-  if (authorInput == null || authorInput.trim().isEmpty) {
-    print('Ошибка: Автор не может быть пустым. Программа завершена.');
-    exit(1);
-  }
-
-  // Проверка года (должен быть положительным числом)
-  stdout.write('Год издания (только цифры): ');
-  final String? yearInput = readLine();
-  final int? year = int.tryParse(yearInput ?? '');
-  if (year == null || year <= 0) {
-    print('Ошибка: Год должен быть положительным числом. Программа завершена.');
-    exit(1);
-  }
-
-  // Проверка количества страниц (должно быть положительным числом)
-  stdout.write('Количество страниц (только цифры): ');
-  final String? pagesInput = readLine();
-  final int? pages = int.tryParse(pagesInput ?? '');
-  if (pages == null || pages <= 0) {
-    print('Ошибка: Страниц должно быть больше нуля. Программа завершена.');
-    exit(1);
-  }
-
-  // Проверка рейтинга (должен быть от 0 до 5)
-  stdout.write('Рейтинг (от 0 до 5): ');
-  final String? ratingInput = readLine();
-  final double? rating = double.tryParse(ratingInput ?? '');
-  // Добавлена проверка isFinite, чтобы отсечь NaN и Бесконечность
-  if (rating == null || !rating.isFinite || rating < 0 || rating > 5) {
-    print('Ошибка: Рейтинг должен быть числом от 0 до 5. Программа завершена.');
-    exit(1);
-  }
-
-  stdout.write('Книга прочитана? (да/нет): ');
-  final String readAnswer = (readLine() ?? 'нет').trim().toLowerCase();
-
-  final bool isRead =
-      readAnswer == 'да' ||
-      readAnswer == 'д' ||
-      readAnswer == 'yes' ||
-      readAnswer == 'y';
-
-  String category;
-  if (pages < 150) {
-    category = 'брошюра';
-  } else if (pages <= 399) {
-    category = 'книга';
-  } else {
-    category = 'том';
-  }
-
-  final double timeHours = pages / 50;
-  final int currentYear = DateTime.now().year;
-  final int bookAge = currentYear - year;
-
-  final List<String> authorWords = author.split(' ');
-  String initials = '';
-  for (final String word in authorWords) {
-    if (word.isNotEmpty) {
-      initials = '$initials${word.substring(0, 1).toUpperCase()}. ';
+    switch (command.trim()) {
+      case '1':
+        printAll(library);
+      case '2':
+        final q = askNonEmpty('Введите часть имени автора');
+        printAll(searchByField(library, 'author', q));
+      case '3':
+        final q = askNonEmpty('Введите часть названия');
+        printAll(searchByField(library, 'title', q));
+      case '4':
+        final g = askNonEmpty('Введите жанр');
+        printAll(searchByField(library, 'genre', g));
+      case '5':
+        final showRead = askYesNo('Показать прочитанные?');
+        printAll(filterByRead(library, showRead));
+      case '6':
+        final field = askNonEmpty('Сортировать по (title/author/year/pages)');
+        final desc = askYesNo('По убыванию?');
+        printAll(sortBy(library, field, descending: desc));
+      case '7':
+        printStatistics(library);
+      case '8':
+        addBook(library);
+      case '9':
+        deleteBook(library);
+      case '10':
+        printAsTable(library);
+      case '11':
+        print('Толстые книги (>500 стр.):');
+        printAll(filter(library, (b) => (b['pages'] as int) > 500));
+        print('Книги XXI века:');
+        printAll(filter(library, (b) => (b['year'] as int) >= 2000));
+        print('Непрочитанные романы:');
+        printAll(
+          filter(library, (b) => b['genre'] == 'роман' && b['read'] == false),
+        );
+        print('Сортировка по году и названию:');
+        printAll(sortByYearAndTitle(library));
+        print('Полка для первой книги: ${shelfFor(library.first)}');
+      case '0':
+        running = false;
+        print('Работа завершена.');
+      default:
+        print('Неизвестная команда. Повторите ввод.');
     }
   }
-
-  print('');
-  print('  Название: $title');
-  print('  Автор: $author ($initials)');
-  print('  Год: $year ($bookAge лет назад)');
-  print('  Страницы: $pages ($category)');
-  print('  Рейтинг: $rating / 5');
-  print('  Примерное время чтения: ${timeHours.toStringAsFixed(1)} ч.');
-
-  if (isRead) {
-    print('  Статус: Прочитана');
-  } else {
-    print('  Статус: Не прочитана');
-  }
-  print('');
-}
-
-// 2.5. Task 4. Collections
-void runTask4() {
-  print('--- Задача 4: Коллекции ---');
-
-  final List<String> shelf = [
-    'Преступление и наказание',
-    '1984',
-    'Мастер и Маргарита',
-    'Хоббит',
-    'Дюна',
-  ];
-  print('Мой список книг: $shelf');
-  print('Книг на полке: ${shelf.length}');
-  print('Первая книга: ${shelf.first}');
-  print('Последняя книга: ${shelf.last}');
-
-  shelf.insert(0, 'Старик и море');
-  shelf.add('Идиот');
-  shelf.remove('1984');
-  print('Обновленный список книг: $shelf');
-  print('');
-
-  stdout.write(
-    'Введите жанры через запятую (например, драма,фантастика,драма): ',
-  );
-  final String genresLine = readLine() ?? '';
-  final List<String> temporaryList = genresLine.split(',');
-  final Set<String> genres = temporaryList.toSet();
-  print('Уникальные жанры: $genres');
-  print('');
-
-  final Map<String, int> pagesByBook = {
-    'Преступление и наказание': 600,
-    '1984': 320,
-    'Мастер и Маргарита': 500,
-    'Хоббит': 280,
-    'Дюна': 700,
-  };
-  print('Словарь страниц: $pagesByBook');
-
-  int totalPages = 0;
-  int maxPages = 0;
-  String maxBookTitle = '';
-
-  for (final String key in pagesByBook.keys) {
-    final int currentBookPages = pagesByBook[key] ?? 0;
-    totalPages += currentBookPages;
-
-    if (currentBookPages > maxPages) {
-      maxPages = currentBookPages;
-      maxBookTitle = key;
-    }
-  }
-
-  final double averagePages = totalPages / pagesByBook.length;
-  print('Самая толстая книга: $maxBookTitle ($maxPages страниц)');
-  print('Всего страниц: $totalPages');
-  print('Среднее количество страниц: ${averagePages.toStringAsFixed(1)}');
-  print('');
-
-  const bool addBonus = true;
-  final List<String> extraBooks = [
-    '451 градус по Фаренгейту',
-    'О дивный новый мир',
-  ];
-
-  final List<String> all = [
-    ' НАЧАЛО ',
-    ...shelf,
-    if (addBonus) 'Бонусная книга',
-    for (final String singleBook in extraBooks) 'Дополнительно: $singleBook',
-  ];
-  print('Итоговый большой список "all": $all');
-  print('');
-}
-
-// 2.6. Task 5. Operators
-void runTask5() {
-  print('--- Задача 5: Операторы ---');
-
-  print('7 / 2 = ${7 / 2}');
-  print('7 ~/ 2 = ${7 ~/ 2}');
-  print('7 % 2 = ${7 % 2}');
-
-  print('Сокращенное вычисление (&& и ||):');
-
-  bool getTrue() => true;
-  bool getFalse() => false;
-  bool crash() => throw UnsupportedError('Crash');
-
-  if (getTrue() || crash()) {
-    print('  || Работает! (Первая часть true, вторая проигнорирована)');
-  }
-
-  if (getFalse() && crash()) {
-    // Этот блок никогда не выполнится, но анализатор этого не знает
-  } else {
-    print('  && Работает! (Сокращение предотвратило краш)');
-  }
-
-  final String? testNull = readLine();
-  print('Null-aware ?. length: ${testNull?.length}');
-  print(
-    'Null-aware ?? значение по умолчанию: ${testNull ?? "Значение было null"}',
-  );
-
-  String? anotherNull = readLine();
-  anotherNull ??= 'Новое присвоенное значение';
-  print('После оператора ??=: $anotherNull');
-
-  final List<int> fList = [];
-  fList.add(5);
-  print('Измененный final список: $fList');
-
-  final StringBuffer buffer = StringBuffer();
-  buffer
-    ..write('Привет ')
-    ..write('из ')
-    ..write('каскада!');
-  print('Результат буфера: $buffer');
 }
